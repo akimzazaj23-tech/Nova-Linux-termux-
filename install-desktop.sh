@@ -100,10 +100,14 @@ am start --user 0 -n com.termux.x11/com.termux.x11.MainActivity >/dev/null 2>&1 
   echo "Открой приложение Termux:X11 вручную."
 
 # рабочий стол
-proot-distro login "$ALIAS" --user "$DESKTOP_USER" --shared-tmp -- env \
+# По умолчанию — от root: тогда в терминале работает «apt install <пакет>» без sudo.
+# nova-desktop --user  — запустить от обычного пользователя
+RUN_USER="root"
+[ "${1:-}" = "--user" ] && RUN_USER="$DESKTOP_USER"
+proot-distro login "$ALIAS" --user "$RUN_USER" --shared-tmp -- env \
   DISPLAY=:0 PULSE_SERVER=127.0.0.1 LIBGL_ALWAYS_SOFTWARE=1 \
   MOZ_DISABLE_CONTENT_SANDBOX=1 MOZ_DISABLE_GMP_SANDBOX=1 MOZ_DISABLE_RDD_SANDBOX=1 MOZ_DISABLE_SOCKET_PROCESS_SANDBOX=1 \
-  XDG_RUNTIME_DIR="/tmp/runtime-$DESKTOP_USER" \
+  XDG_RUNTIME_DIR="/tmp/runtime-$RUN_USER" \
   bash -c 'mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR" && exec dbus-launch --exit-with-session startxfce4'
 EOF
 chmod +x "$PREFIX/bin/nova-desktop"
@@ -123,4 +127,4 @@ log "Готово!"
 echo
 echo "1) Установи приложение Termux:X11 (APK): https://github.com/termux/termux-x11/releases"
 echo "2) Запусти в Termux команду:  nova-desktop"
-echo "3) Устанавливать программы от root:  nova-root apt install <пакет>"
+echo "3) В терминале рабочего стола ставь программы:  apt install <пакет>"

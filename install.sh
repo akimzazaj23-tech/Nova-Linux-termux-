@@ -161,6 +161,14 @@ setup_firefox() {
     > /etc/apt/preferences.d/mozilla
 }
 
+# добавляет репозиторий Mozilla (один раз)
+prepare_firefox() {
+  [ -f /etc/apt/sources.list.d/mozilla.list ] && return 0
+  apt-get install -y wget ca-certificates || true
+  setup_firefox || { echo "Не удалось добавить репозиторий Mozilla." >&2; return 1; }
+  apt-get update
+}
+
 resolve_pkgs() {
   # заполняет глобальные WANT_FF и PKGS
   WANT_FF=0
@@ -186,9 +194,7 @@ install_apps() {
   dpkg --configure -a >/dev/null 2>&1 || true
   apt-get update || echo "Не удалось обновить список пакетов — продолжаю."
   if [ "$WANT_FF" = 1 ]; then
-    apt-get install -y wget ca-certificates || true
-    setup_firefox || { echo "Не удалось добавить репозиторий Mozilla." >&2; return 1; }
-    apt-get update
+    prepare_firefox || return 1
   fi
   if apt-get install -y "${PKGS[@]}"; then
     echo
@@ -223,10 +229,52 @@ case "${1:-}" in
   -s|--search|search)     shift; search_pkgs "$@" ;;
   -r|--remove|remove)     shift; remove_apps "$@" ;;
   -u|--update|update)     need_root --update; apt-get update && apt-get -y upgrade ;;
+  --setup-firefox)        need_root --setup-firefox; prepare_firefox ;;
   *)                      install_apps "$@" ;;
 esac
 EONI
 chmod +x /usr/local/bin/nova-install
+
+# обёртка над apt: apt install <пакет> работает «из коробки»
+cat > /usr/local/bin/apt <<'EOAPT'
+#!/bin/bash
+# apt для Nova Linux: обычный apt + автообновление списка пакетов + Firefox из Mozilla
+REAL=/usr/bin/apt
+cmd="${1:-}"
+
+# действия, которые меняют систему, требуют root
+case "$cmd" in
+  install|reinstall|remove|purge|autoremove|update|upgrade|full-upgrade|dist-upgrade|edit-sources|satisfy)
+    if [ "$(id -u)" != "0" ]; then
+      if command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+        exec sudo "$0" "$@"
+      fi
+      echo "Нужны права root, а sudo здесь не работает." >&2
+      echo "Запусти рабочий стол от root (nova-desktop) или ставь из Termux: nova-root apt $*" >&2
+      exit 1
+    fi
+    ;;
+esac
+
+if [ "$cmd" = "install" ]; then
+  # свежий список пакетов (иначе будет "Unable to locate package")
+  if ! find /var/lib/apt/lists -maxdepth 1 -type f -name '*Packages*' -mtime -1 2>/dev/null | grep -q .; then
+    echo "[nova] Обновляю список пакетов..."
+    "$REAL" update || true
+  fi
+  for a in "${@:2}"; do
+    case "$a" in
+      firefox)
+        /usr/local/bin/nova-install --setup-firefox || exit 1 ;;
+      chromium|chromium-browser|thunderbird)
+        echo "[nova] Внимание: '$a' в Ubuntu — snap-пакет, в proot он не заработает. Браузер: apt install firefox" >&2 ;;
+    esac
+  done
+fi
+
+exec "$REAL" "$@"
+EOAPT
+chmod +x /usr/local/bin/apt
 
 for f in /root/.bashrc /etc/skel/.bashrc; do
   [ -f "$f" ] || continue
@@ -264,5 +312,5 @@ EOF
 chmod +x "$PREFIX/bin/nova-install"
 
 log "Готово! Войти в систему: $OS_ID   |   Выйти обратно в Termux: exit"
-log "Установка приложений: nova-install firefox vlc gimp   (список: nova-install --list)"
+log "Установка приложений: внутри Nova — apt install <пакет>, из Termux — nova-install <пакет>"
 log "Для графического рабочего стола (Termux:X11) запусти: bash install-desktop.sh"

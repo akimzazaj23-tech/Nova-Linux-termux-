@@ -42,12 +42,25 @@ nova-desktop
 Откроется Termux:X11 с рабочим столом XFCE. Выйти: меню XFCE → Log Out.
 
 Что ставится: XFCE, терминал, текстовый редактор, пользователь `nova` (с sudo без пароля —
-это песочница на телефоне, но при желании поменяй в `install-desktop.sh`).
+это песочница на телефоне). Сам рабочий стол по умолчанию запускается от root.
 Нужно примерно 2–3 ГБ свободного места, установка занимает 10–30 минут.
 
 ### Установка приложений
 
-Из Termux (приглашение `~ $`) или из консоли Nova:
+**Внутри Nova** (консоль `nova` или терминал рабочего стола) работает обычная команда:
+
+```bash
+apt install <пакет>
+apt install firefox vlc gimp
+```
+
+Список пакетов обновляется автоматически, а `apt install firefox` ставит официальный deb от Mozilla
+(в Ubuntu Firefox — snap, а snap в proot не работает).
+Рабочий стол по умолчанию запускается от root, поэтому `sudo` не нужен.
+Чтобы запустить его от обычного пользователя: `nova-desktop --user` (тогда нужен `sudo apt install ...`).
+
+**Из Termux** (приглашение `~ $`) обычный `apt install` ставит пакеты самого Termux, а не Nova.
+Для Nova используй:
 
 ```bash
 nova-install firefox vlc gimp      # установить
@@ -55,14 +68,10 @@ nova-install --list                # каталог популярных при�
 nova-install --search слово        # найти пакет
 nova-install --remove vlc          # удалить
 nova-install --update              # обновить систему
+nova-root apt install <пакет>      # любая команда apt внутри Nova от root
 ```
 
-Можно указать и любое имя пакета apt: `nova-install htop`. Установленные программы появятся в меню
-Applications рабочего стола. Firefox ставится из официального репозитория Mozilla
-(в Ubuntu он идёт как snap, а snap в proot не работает).
-
-Вручную: в консоли Nova (`nova`, ты root) работает обычный `apt install ...`. В терминале рабочего стола
-(пользователь `nova`) используй `sudo apt install ...` или, если `sudo` не срабатывает, `nova-root apt install ...` из Termux.
+Установленные программы появятся в меню Applications рабочего стола.
 
 ### Экран выглядит маленьким или с чёрными полосами
 
@@ -73,7 +82,7 @@ Applications рабочего стола. Firefox ставится из офиц
 Включи в «Параметрах разработчика» отключение ограничений дочерних процессов
 (на Android 14+ — «Disable child process restrictions») или отключи Phantom Process Killer через adb.
 
-**Браузер:** Firefox из Ubuntu — snap, в proot не работает. Используй `nova-install firefox` (официальный deb от Mozilla).
+**Браузер:** Firefox из Ubuntu — snap, в proot не работает. Используй `apt install firefox` внутри Nova (официальный deb от Mozilla).
 
 ## Переименование
 
